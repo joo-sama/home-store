@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Melgoma Home Store Stocktake</title>
+  <meta name="description" content="Household and pantry stocktake for one home.">
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Melgoma <span>Home Store Stocktake</span></h1>
+    <button type="button" class="btn quiet" id="open-settings">Settings</button>
+    <button type="button" class="btn primary" id="add-item">Add item</button>
+  </header>
+
+  <main>
+    <p class="problem" id="problem" role="alert" hidden></p>
+
+    <section aria-label="Stock summary">
+      <div class="shelf" id="summary"></div>
+    </section>
+
+    <section aria-labelledby="reviews-title">
+      <h2 id="reviews-title">Reviews</h2>
+      <div class="cycles" id="cycles"></div>
+      <div class="also" id="also"></div>
+    </section>
+
+    <section aria-labelledby="list-title" id="list-section">
+      <div class="list-head">
+        <div>
+          <h2 id="list-title" tabindex="-1"></h2>
+          <p id="list-note" aria-live="polite"></p>
+        </div>
+        <button type="button" class="btn quiet" id="show-all">Show all items</button>
+      </div>
+      <div class="search">
+        <label for="search" class="sr">Search items by name</label>
+        <input type="search" id="search" placeholder="Search items" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div id="list"></div>
+    </section>
+  </main>
+
+  <footer>
+    <button type="button" class="link" id="open-deleted">Deleted items</button>
+    <p>Your list is saved in this browser only.</p>
+  </footer>
+
+  <div class="dock">
+    <div class="toast" id="toast" hidden>
+      <span id="toast-text" role="status"></span>
+      <button type="button" id="toast-undo">Undo</button>
+    </div>
+    <div class="review-bar" id="review-bar" hidden>
+      <span id="review-bar-text"></span>
+      <button type="button" class="btn primary" id="finish-review">Finish review</button>
+    </div>
+  </div>
+
+  <dialog id="item-dialog" aria-labelledby="item-title">
+    <form id="item-form" novalidate>
+      <h2 id="item-title"></h2>
+      <div class="field">
+        <label for="f-name">Item name</label>
+        <input id="f-name" type="text" maxlength="80" autocomplete="off" aria-describedby="f-name-error">
+        <p class="error" id="f-name-error" role="alert"></p>
+      </div>
+      <fieldset class="field">
+        <legend>Stock status</legend>
+        <div class="choices" id="f-status"></div>
+      </fieldset>
+      <div class="field">
+        <label for="f-cycle">Review cycle</label>
+        <select id="f-cycle"></select>
+      </div>
+      <div class="field">
+        <label for="f-reserve">Reserve quantity <small>(optional)</small></label>
+        <input id="f-reserve" type="text" maxlength="40" autocomplete="off" placeholder="For example 2, or 2 packs">
+      </div>
+      <dl class="extra" id="f-extra" hidden></dl>
+      <div class="actions">
+        <button type="button" class="btn danger" id="f-delete">Delete</button>
+        <span class="grow"></span>
+        <button type="button" class="btn quiet" data-close>Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <div class="dialog-head"><h2 id="settings-title">Settings</h2><button type="button" class="btn quiet" data-close>Close</button></div>
+    <section>
+      <h3>Fortnightly review</h3>
+      <fieldset class="field">
+        <legend id="anchor-legend"></legend>
+        <div class="choices two" id="anchor-choices"></div>
+      </fieldset>
+      <p class="hint">It then repeats every two weeks from that Saturday.</p>
+    </section>
+    <section>
+      <h3>Backup</h3>
+      <p>Your list is saved in this browser only. It does not appear on your other devices by itself, and clearing your browser data removes it. Some browsers, including Safari, can also clear it if you don’t visit for a while.</p>
+      <p id="last-backup"></p>
+      <div class="row-actions">
+        <button type="button" class="btn" id="export">Download backup</button>
+        <button type="button" class="btn" id="import">Import a file</button>
+        <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
+      </div>
+      <p class="error" id="import-error" role="alert"></p>
+      <p class="hint">Import a backup from this site, or a JSON or CSV list from another tracker. You’ll see what will change first.</p>
+    </section>
+  </dialog>
+
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <h2 id="import-title">Import</h2>
+    <div id="import-body"></div>
+    <div class="actions">
+      <button type="button" class="btn quiet" data-close>Cancel</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="import-replace">Replace my list</button>
+      <button type="button" class="btn primary" id="import-merge">Add to my list</button>
+    </div>
+  </dialog>
+
+  <dialog id="deleted-dialog" aria-labelledby="deleted-title">
+    <div class="dialog-head"><h2 id="deleted-title">Deleted items</h2><button type="button" class="btn quiet" data-close>Close</button></div>
+    <p class="error" id="deleted-error" role="alert"></p>
+    <div id="deleted-list"></div>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <h2 id="confirm-title"></h2>
+    <p>This can’t be undone.</p>
+    <div class="actions">
+      <span class="grow"></span>
+      <button type="button" class="btn quiet" data-close>Keep it</button>
+      <button type="button" class="btn danger" id="confirm-yes">Delete permanently</button>
+    </div>
+  </dialog>
+
+  <noscript>This site needs JavaScript to show your inventory.</noscript>
+  <script src="js/starter-list.js"></script>
+  <script src="js/inventory.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
