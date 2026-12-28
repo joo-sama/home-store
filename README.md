@@ -1,4 +1,4 @@
-# Melgoma Home Store Stocktake
+# Milgoma Home Store Stocktake
 
 A household and pantry stocktake for one home. It is a plain static site: no build step, no server, no accounts.
 

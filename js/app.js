@@ -2,6 +2,7 @@
   'use strict';
 
   const I = globalThis.Inventory;
+  // Old spelling kept on purpose: changing it would lose saved lists.
   const STORE = 'melgoma-stocktake-v1';
   const $ = (id) => document.getElementById(id);
   const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
@@ -470,7 +471,7 @@
     const today = I.localToday();
     commit(() => { state.settings.lastBackup = today; });
     const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
-    const a = h('a', { href: url, download: `melgoma-stocktake-${today}.json` });
+    const a = h('a', { href: url, download: `milgoma-stocktake-${today}.json` });
     document.body.append(a);
     a.click();
     a.remove();

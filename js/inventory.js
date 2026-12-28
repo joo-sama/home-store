@@ -5,6 +5,7 @@
   const STATUSES = { in: 'In stock', low: 'Running low', out: 'Out of stock', unchecked: 'Not checked' };
   const CYCLES = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', prn: 'On demand (PRN)' };
   const SCHEDULED = ['weekly', 'fortnightly', 'monthly'];
+  // Old spelling kept on purpose: it identifies existing backups.
   const APP_ID = 'melgoma-home-store-stocktake';
 
   let idCount = 0;
