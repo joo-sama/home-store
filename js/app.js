@@ -113,6 +113,9 @@
   };
   let view = VIEWS[''];
   let lowFirst = new Set(); // Low/out items when the review was opened, so rows don't jump while updating.
+  const filter = { category: '', place: '' }; // Narrow whichever view is open.
+  const filtering = () => !!(filter.category || filter.place);
+  const clearFilters = () => { filter.category = ''; filter.place = ''; $('search').value = ''; };
   const reviewing = () => view.type === 'cycle' && I.SCHEDULED.includes(view.value);
   const isLow = (i) => ['low', 'out'].includes(I.statusOf(i));
 
@@ -205,12 +208,33 @@
     return state.items.slice();
   }
 
+  const inCategory = (i, c) => !c || (c === 'food' ? I.FOOD.includes(i.category) : i.category === c);
+  const inPlace = (i, p) => !p || I.soldIn(i, p);
+
+  function renderFilters(all) {
+    // Counts match what choosing the option would show.
+    const placed = all.filter((i) => inPlace(i, filter.place));
+    const option = (value, label) => h('option', { value }, `${label} (${placed.filter((i) => inCategory(i, value)).length})`);
+    const food = I.FOOD;
+    $('by-category').replaceChildren(
+      h('option', { value: '' }, 'All categories'), option('food', 'All food'),
+      h('optgroup', { label: 'Food' }, food.map((c) => option(c, I.CATEGORIES[c]))),
+      h('optgroup', { label: 'Everything else' }, Object.keys(I.CATEGORIES).filter((c) => !food.includes(c)).map((c) => option(c, I.CATEGORIES[c]))));
+    $('by-category').value = filter.category;
+    $('by-place').replaceChildren(h('option', { value: '' }, 'All places'), ...['shika', 'samaru'].map((p) =>
+      h('option', { value: p }, `${I.PLACES[p]} (${all.filter((i) => inPlace(i, p) && inCategory(i, filter.category)).length})`)));
+    $('by-place').value = filter.place;
+    for (const id of ['by-category', 'by-place']) $(id).classList.toggle('on', !!$(id).value);
+  }
+
   function renderList(today) {
     const all = viewItems().sort(byName);
+    renderFilters(all);
+    const chosen = all.filter((i) => inCategory(i, filter.category) && inPlace(i, filter.place));
     const query = $('search').value.trim();
     const key = I.nameKey(query);
     const plain = query.toLowerCase();
-    const shown = query ? all.filter((i) => i.name.toLowerCase().includes(plain) || (key && I.nameKey(i.name).includes(key))) : all;
+    const shown = query ? chosen.filter((i) => i.name.toLowerCase().includes(plain) || (key && I.nameKey(i.name).includes(key))) : chosen;
 
     let title = 'All items';
     if (view.type === 'status') title = I.STATUSES[view.value];
@@ -218,29 +242,37 @@
     else if (view.type === 'cycle') title = view.value ? 'On demand items' : 'Items with no review cycle';
     $('list-title').textContent = title;
 
-    let note = query ? `${shown.length} of ${plural(all.length)}` : plural(all.length);
-    if (!query && view.type === 'all' && all.length && I.counts(all).unchecked === all.length) {
+    const narrowed = query || filtering();
+    let note = narrowed ? `${shown.length} of ${plural(all.length)}` : plural(all.length);
+    if (!narrowed && view.type === 'all' && all.length && I.counts(all).unchecked === all.length) {
       note += '. None checked yet. Tap an item to set its status, or start with a review.';
     }
-    if (!query && view === VIEWS['on-demand']) note += '. These aren’t part of a scheduled review.';
+    if (!narrowed && view === VIEWS['on-demand']) note += '. These aren’t part of a scheduled review.';
     $('list-note').textContent = note;
-    $('show-all').hidden = view.type === 'all';
+    $('show-all').hidden = view.type === 'all' && !narrowed;
 
     $('review-bar').hidden = !reviewing();
     if (reviewing()) $('review-bar-text').textContent = dueText(view.value, today).text;
 
     const list = (items) => h('ul', { class: 'items', role: 'list' }, items.map(row));
+    const byCategory = (items) => Object.keys(I.CATEGORIES).flatMap((c) => {
+      const group = items.filter((i) => i.category === c);
+      return group.length ? [h('h3', { class: 'group' }, I.CATEGORIES[c]), list(group)] : [];
+    });
     const out = [];
     if (!shown.length) {
-      out.push(h('p', { class: 'empty' }, query ? `No items here match “${query}”.`
+      const anyPlace = filter.place && state.items.some((i) => inPlace(i, filter.place));
+      out.push(h('p', { class: 'empty' }, filter.place && !anyPlace
+        ? `No items are set to ${I.PLACES[filter.place]} yet. To add one, open an item and choose “Where to buy”.`
+        : filtering() ? 'No items here match your search and filters.' : query ? `No items here match “${query}”.`
         : view.type === 'status' ? `No items are marked “${I.STATUSES[view.value]}”.`
           : view.type === 'cycle' ? 'No items here.' : 'Your inventory is empty. Use “Add item” to start your list.'));
     } else if (reviewing()) {
       const first = shown.filter((i) => lowFirst.has(i.id));
       const rest = shown.filter((i) => !lowFirst.has(i.id));
       if (first.length) out.push(h('h3', { class: 'group' }, 'Running low and out of stock'), list(first));
-      if (rest.length) out.push(first.length ? h('h3', { class: 'group' }, 'Everything else') : '', list(rest));
-    } else out.push(list(shown));
+      out.push(...byCategory(rest));
+    } else out.push(...byCategory(shown));
     $('list').replaceChildren(...out.filter(Boolean));
   }
 
@@ -257,6 +289,7 @@
         h('button', { type: 'button', class: 'name', 'data-key': 'name-' + item.id, 'aria-label': `Edit ${item.name}`, onclick: () => openItem(item.id) }, item.name),
         h('div', { class: 'facts' },
           h('span', { class: 'fact-cycle' }, I.CYCLES[item.cycle] || 'No review cycle'),
+          item.place && h('span', { class: 'fact-place' }, I.PLACES[item.place]),
           !I.isBlank(item.reserve) && h('span', { class: 'fact-reserve' }, `Reserve: ${item.reserve}`)),
         h('div', { class: 'status is-' + status }, jar(status), I.STATUSES[status]),
         quick,
@@ -325,7 +358,8 @@
 
   function openItem(id) {
     editing = id ? find(id) : null;
-    const item = editing || { name: '', status: 'unchecked', reserve: null, cycle: view.type === 'cycle' ? view.value : null };
+    const item = editing || { name: '', status: 'unchecked', reserve: null, cycle: view.type === 'cycle' ? view.value : null,
+      category: I.CATEGORIES[filter.category] ? filter.category : 'other', place: filter.place || null };
     $('item-title').textContent = editing ? 'Edit item' : 'Add item';
     $('f-name').value = item.name;
     $('f-name').removeAttribute('aria-invalid');
@@ -337,8 +371,12 @@
     }));
     $('f-cycle').replaceChildren(
       ...(item.cycle ? [] : [h('option', { value: '' }, editing ? 'No review cycle' : 'Choose a cycle')]),
-      ...Object.entries(I.CYCLES).map(([value, label]) => h('option', { value }, label)));
+      ...Object.entries(I.CYCLES).map(([value, label]) => h('option', { value }, label.replace(' (PRN)', ''))));
     $('f-cycle').value = item.cycle || '';
+    $('f-category').replaceChildren(...Object.entries(I.CATEGORIES).map(([value, label]) => h('option', { value }, label)));
+    $('f-category').value = item.category;
+    $('f-place').replaceChildren(h('option', { value: '' }, 'Not set'), ...Object.entries(I.PLACES).map(([value, label]) => h('option', { value }, value === 'both' ? 'Either one' : label)));
+    $('f-place').value = item.place || '';
     $('f-reserve').value = I.isBlank(item.reserve) ? '' : item.reserve;
     const extra = Object.entries(item.extra || {}).filter(([, v]) => typeof v !== 'object');
     $('f-extra').hidden = !extra.length;
@@ -367,6 +405,7 @@
     const reserve = $('f-reserve').value.trim();
     const values = {
       name, status: $('f-status').querySelector(':checked').value, cycle: $('f-cycle').value || null,
+      category: $('f-category').value, place: $('f-place').value || null,
       reserve: editing && String(editing.reserve) === reserve ? editing.reserve : reserve || null,
     };
     const id = editing && editing.id;
@@ -435,6 +474,7 @@
       if (!state.reviews.some((r) => r.cycle === cycle && r.date === date)) state.reviews.push({ cycle, date });
     }, `${I.CYCLES[cycle]} review finished.`);
     const [message, snapshot] = [$('toast-text').textContent, undoText];
+    clearFilters();
     go('');
     toast(message, snapshot);
     window.scrollTo(0, 0);
@@ -527,7 +567,18 @@
   // ---------- Page events ----------
 
   $('add-item').addEventListener('click', () => openItem(null));
-  $('show-all').addEventListener('click', () => go(''));
+  $('show-all').addEventListener('click', () => {
+    clearFilters();
+    if (location.hash) go('');
+    else { render(); $('list-title').focus({ preventScroll: true }); }
+  });
+  for (const [id, key] of [['by-category', 'category'], ['by-place', 'place']]) {
+    $(id).addEventListener('change', (e) => {
+      filter[key] = e.target.value;
+      renderList(I.localToday());
+      $('list-section').scrollIntoView();
+    });
+  }
   $('search').addEventListener('input', () => renderList(I.localToday()));
   $('toast-undo').addEventListener('click', () => {
     if (!undoText) return;

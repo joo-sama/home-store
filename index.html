@@ -38,9 +38,13 @@
         </div>
         <button type="button" class="btn quiet" id="show-all">Show all items</button>
       </div>
-      <div class="search">
+      <div class="find">
         <label for="search" class="sr">Search items by name</label>
         <input type="search" id="search" placeholder="Search items" autocomplete="off" enterkeyhint="search">
+        <label for="by-category" class="sr">Show a category</label>
+        <select id="by-category"></select>
+        <label for="by-place" class="sr">Show items from a place</label>
+        <select id="by-place"></select>
       </div>
       <div id="list"></div>
     </section>
@@ -75,8 +79,18 @@
         <div class="choices" id="f-status"></div>
       </fieldset>
       <div class="field">
-        <label for="f-cycle">Review cycle</label>
-        <select id="f-cycle"></select>
+        <label for="f-category">Category</label>
+        <select id="f-category"></select>
+      </div>
+      <div class="pair">
+        <div class="field">
+          <label for="f-cycle">Review cycle</label>
+          <select id="f-cycle"></select>
+        </div>
+        <div class="field">
+          <label for="f-place">Where to buy</label>
+          <select id="f-place"></select>
+        </div>
       </div>
       <div class="field">
         <label for="f-reserve">Reserve quantity <small>(optional)</small></label>

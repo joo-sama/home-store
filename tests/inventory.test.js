@@ -100,3 +100,32 @@ test('CSV import, repeated names and unusable files', () => {
   assert.deepEqual(p.repeated, ['Bean green']);
   for (const bad of ['', 'hello', '42', '{}', '[]', 'null']) assert.equal(I.parseImport(bad).records.length, 0);
 });
+
+test('every supplied and older item has exactly one category', () => {
+  const placed = Object.values(globalThis.STARTER_CATEGORIES).flat();
+  assert.equal(new Set(placed.map(I.nameKey)).size, placed.length);
+  assert.equal(placed.length, 158);
+  for (const i of start().items) assert.notEqual(i.category, 'other', i.name);
+  for (const c of Object.keys(globalThis.STARTER_CATEGORIES)) assert.ok(I.CATEGORIES[c]);
+});
+
+test('lists saved before categories existed gain them and keep everything else', () => {
+  const old = { items: [
+    { id: 'a', name: 'Bread', status: 'low', reserve: '1', cycle: 'monthly' },
+    { id: 'b', name: 'Birthday candles', status: 'in', reserve: null, cycle: null },
+    { id: 'c', name: 'Yam', status: 'out', reserve: null, cycle: 'prn', category: 'produce', place: 'samaru' },
+  ] };
+  assert.deepEqual(I.loadState(JSON.stringify(old)).items, [
+    { ...old.items[0], category: 'breakfast', place: null },
+    { ...old.items[1], category: 'other', place: null },
+    old.items[2],
+  ]);
+});
+
+test('places are never guessed, and "both" counts for either', () => {
+  for (const i of start().items) assert.equal(i.place, null);
+  assert.ok(I.soldIn({ place: 'both' }, 'shika') && I.soldIn({ place: 'both' }, 'samaru'));
+  assert.ok(!I.soldIn({ place: 'samaru' }, 'shika') && !I.soldIn({ place: null }, 'shika'));
+  const rec = I.parseImport('[{"name":"Rice","location":"Top shelf"},{"name":"Yam","location":"SAMARU"}]').records;
+  assert.deepEqual([rec[0].item.place, rec[0].item.extra, rec[1].item.place], [null, { location: 'Top shelf' }, 'samaru']);
+});

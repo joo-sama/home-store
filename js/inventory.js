@@ -4,6 +4,15 @@
 
   const STATUSES = { in: 'In stock', low: 'Running low', out: 'Out of stock', unchecked: 'Not checked' };
   const CYCLES = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', prn: 'On demand (PRN)' };
+  // In the order they appear in the list. Food first.
+  const CATEGORIES = {
+    produce: 'Fruit and vegetables', protein: 'Meat and fish', frozen: 'Frozen food',
+    staples: 'Rice, pasta and staples', breakfast: 'Breakfast', dairy: 'Milk, eggs and cheese', drinks: 'Tea, coffee and juice',
+    spices: 'Spices and seasoning', sauces: 'Oils and sauces', baking: 'Baking',
+    household: 'Cleaning and kitchen supplies', toiletries: 'Toiletries', other: 'Other',
+  };
+  const FOOD = ['produce', 'protein', 'frozen', 'staples', 'breakfast', 'dairy', 'drinks', 'spices', 'sauces', 'baking'];
+  const PLACES = { shika: 'Shika', samaru: 'Samaru', both: 'Shika or Samaru' };
   const SCHEDULED = ['weekly', 'fortnightly', 'monthly'];
   // Old spelling kept on purpose: it identifies existing backups.
   const APP_ID = 'melgoma-home-store-stocktake';
@@ -96,6 +105,30 @@
     }[letters(value)];
   }
 
+  function readCategory(value) {
+    const v = letters(value);
+    return Object.keys(CATEGORIES).find((k) => k === v || letters(CATEGORIES[k]) === v);
+  }
+
+  function readPlace(value) {
+    const v = letters(value);
+    return Object.keys(PLACES).find((k) => k === v || letters(PLACES[k]) === v);
+  }
+
+  let categoryByName = null;
+  function defaultCategory(name) {
+    if (!categoryByName) {
+      categoryByName = new Map();
+      for (const [category, names] of Object.entries(root.STARTER_CATEGORIES)) {
+        for (const n of names) categoryByName.set(nameKey(n), category);
+      }
+    }
+    return categoryByName.get(nameKey(name)) || 'other';
+  }
+
+  // Items sold in both places belong under either one.
+  const soldIn = (item, place) => item.place === place || item.place === 'both';
+
   const isBlank = (v) => v == null || String(v).trim() === '';
   const statusOf = (item) => (Object.hasOwn(STATUSES, item.status) ? item.status : 'unchecked');
 
@@ -116,7 +149,7 @@
     for (const cycle of Object.keys(CYCLES)) {
       for (const name of list[cycle] || []) {
         if (findByName(state.items, name)) continue;
-        state.items.push({ id: newId(), name, status: 'unchecked', reserve: null, cycle });
+        state.items.push({ id: newId(), name, status: 'unchecked', reserve: null, cycle, category: defaultCategory(name), place: null });
       }
     }
     return state;
@@ -177,6 +210,7 @@
     status: 'status', stockstatus: 'status', currentstatus: 'status', stock: 'status',
     reserve: 'reserve', reservequantity: 'reserve', reserveqty: 'reserve', reservestock: 'reserve',
     cycle: 'cycle', reviewcycle: 'cycle', reviewfrequency: 'cycle', frequency: 'cycle',
+    category: 'category', place: 'place', location: 'place', wheretobuy: 'place',
   };
 
   // Anything we don't have a field for is kept in `extra`, so nothing is lost.
@@ -184,7 +218,7 @@
   function readRecord(raw) {
     if (typeof raw === 'string') raw = { name: raw };
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const item = { id: newId(), name: '', status: 'unchecked', reserve: null, cycle: null };
+    const item = { id: newId(), name: '', status: 'unchecked', reserve: null, cycle: null, category: null, place: null };
     const extra = {};
     const known = {};
     for (const [key, value] of Object.entries(raw)) {
@@ -199,12 +233,13 @@
         if (typeof value === 'object') extra[key] = value;
         else { item.reserve = typeof value === 'string' ? value.trim() : value; known.reserve = true; }
       } else {
-        const parsed = field === 'status' ? readStatus(value) : readCycle(value);
+        const parsed = { status: readStatus, cycle: readCycle, category: readCategory, place: readPlace }[field](value);
         if (parsed) { item[field] = parsed; known[field] = true; }
         else extra[key] = value;
       }
     }
     if (!nameKey(item.name)) return null;
+    if (!item.category) item.category = defaultCategory(item.name);
     if (Object.keys(extra).length) item.extra = extra;
     return { item, known };
   }
@@ -267,7 +302,7 @@
       if (!same) { result.records.push(rec); continue; }
       result.repeated.push(rec.item.name);
       // Keep the first entry and only fill in what it was missing.
-      for (const f of ['status', 'reserve', 'cycle']) {
+      for (const f of ['status', 'reserve', 'cycle', 'category', 'place']) {
         if (rec.known[f] && !same.known[f]) { same.item[f] = rec.item[f]; same.known[f] = true; }
       }
       if (rec.item.extra) same.item.extra = { ...rec.item.extra, ...same.item.extra };
@@ -313,7 +348,7 @@
       }
       if (rec.known.status && rec.item.status !== 'unchecked') target.status = rec.item.status;
       if (rec.known.reserve) target.reserve = rec.item.reserve;
-      if (rec.known.cycle) target.cycle = rec.item.cycle;
+      for (const f of ['cycle', 'category', 'place']) if (rec.known[f]) target[f] = rec.item[f];
       if (rec.item.extra) target.extra = { ...target.extra, ...rec.item.extra };
     };
     plan.matched.forEach(update);
@@ -363,7 +398,7 @@
   }
 
   root.Inventory = {
-    STATUSES, CYCLES, SCHEDULED, newId, nameKey, findByName, findNearMatch, statusOf, counts, isBlank,
+    STATUSES, CYCLES, CATEGORIES, FOOD, PLACES, SCHEDULED, defaultCategory, soldIn, newId, nameKey, findByName, findNearMatch, statusOf, counts, isBlank,
     starterState, loadState, localToday, addDays, fromIso, isSaturday, saturdayOnOrAfter, dueDates,
     lastReview, reviewDue, parseImport, planImport, mergeImport, stateFromImport,
   };

@@ -49,4 +49,59 @@
       'Stain remover for white clothes', 'Stain remover for coloured clothes',
     ],
   };
+
+  // Which category each known item belongs to. Also used for saved items that
+  // don't have a category yet, matched by name. Anything else is "Other".
+  root.STARTER_CATEGORIES = {
+    produce: [
+      'Red bell peppers', 'Green bell peppers', 'Fresh tomatoes', 'Tangerines', 'Bananas',
+      'Carrots', 'Scotch bonnet peppers', 'Long red hot chillies', 'Fresh garlic', 'Fresh ginger',
+      'Red onions', 'White onions', 'Green onions', 'Cabbage', 'Lettuce', 'Lemon', 'Pears',
+    ],
+    protein: ['Raw chicken', 'Meat', 'Minced meat', 'Sardines', 'Ground pepper fish'],
+    frozen: ['Frozen cut vegetables', 'Frozen stews', 'Vanilla ice cream'],
+    staples: [
+      'Rice', 'Macaroni', 'Spaghetti', 'Fusilli', 'Couscous', 'Indomie', 'Black-eyed beans',
+      'Yam', 'Plantains', 'Garri', 'Garin dan wake', 'Raw egusi', 'Dried bitterleaf',
+    ],
+    breakfast: [
+      'Bread', 'Butter for bread', 'Cornflakes', 'Muesli', 'Milo Crunch', 'Pap powder',
+      'Honey', 'Nutella', 'Peanut butter', 'Maple syrup',
+    ],
+    dairy: [
+      'Milk', 'Eggs', 'Condensed milk', 'Cooking yoghurt', 'Heavy cream', 'Whipped cream',
+      'Mozzarella cheese', 'Parmesan cheese', 'Cheddar cheese',
+    ],
+    drinks: ['Zobo juice', 'Coffee', 'Lipton tea', 'Chamomile tea', 'Other black tea'],
+    spices: [
+      'Italian seasoning', 'Basil', 'Oregano', 'Thyme', 'Curry powder', 'Whole black pepper',
+      'Ground black pepper', 'Hot chilli flakes', 'Cayenne pepper', 'Regular paprika',
+      'Smoked paprika', 'Garlic powder', 'Onion powder', 'Ground cinnamon', 'Cinnamon sticks',
+      'Cardamom', 'Star anise', 'Cloves', 'Coriander', 'Cumin', 'Ginger powder', 'Turmeric powder',
+      'Nutmeg', 'Suya spice', 'Yaji', 'Salt', 'Maggi cubes', 'Ground crayfish', 'Prawn crayfish',
+    ],
+    sauces: [
+      'Rapeseed oil', 'Olive oil', 'Palm oil', 'Kikkoman reduced-salt soy sauce', 'Light soy sauce',
+      'Dark soy sauce', 'Oyster sauce', 'Hoisin sauce', 'Sweet chilli sauce', 'Miso paste',
+      'Regular vinegar', 'Sushi vinegar', 'Mayonnaise', 'Ketchup', 'Barbecue sauce',
+      'Sriracha hot chilli mayo', 'Smoky Sriracha hot chilli sauce', 'Mustard', 'Tomato paste',
+    ],
+    baking: [
+      'Butter for baking', 'Flour', 'Baking powder', 'Baking soda', 'Cocoa powder', 'Cornflour',
+      'Sugar', 'Icing sugar', 'Vanilla essence', 'Dried raisins', 'Marshmallows',
+    ],
+    household: [
+      'Dishwashing liquid', 'Dishwasher detergent', 'Kitchen paper towels', 'Regular household tissues',
+      'Small dustbin bags', 'Large dustbin bags', 'Small nylon bags', 'Large nylon bags',
+      'Laundry detergent', 'Dishwashing sponges', 'Microfibre cleaning cloths', 'Small Ziploc bags',
+      'Medium Ziploc bags', 'Large Ziploc bags', 'Cling film', 'Aluminium foil', 'Parchment paper',
+      'Air freshener', 'Plastic spoons', 'Plastic forks', 'Paper plates',
+      'Stain remover for white clothes', 'Stain remover for coloured clothes',
+    ],
+    toiletries: [
+      'Vaseline body lotion', 'Beard oil', 'Soulmate hair cream', 'Deodorant', 'Perfume',
+      'Vaseline petroleum jelly', 'Vaseline lip balm', 'Baby wipes', 'Bathing soap', 'Shower gel',
+      'Face wash', 'Toothpaste', 'Toothbrushes', 'Hand wash',
+    ],
+  };
 })(globalThis);
