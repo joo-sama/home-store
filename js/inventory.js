@@ -3,7 +3,7 @@
   'use strict';
 
   const STATUSES = { in: 'In stock', low: 'Running low', out: 'Out of stock', unchecked: 'Not checked' };
-  const CYCLES = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', prn: 'On demand (PRN)' };
+  const CYCLES = { weekly: 'Weekly', fortnightly: 'Fortnightly', monthly: 'Monthly', prn: 'On demand' };
   // In the order they appear in the list. Food first.
   const CATEGORIES = {
     produce: 'Fruit and vegetables', protein: 'Meat and fish', frozen: 'Frozen food',

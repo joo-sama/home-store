@@ -149,6 +149,7 @@
     renderSummary();
     renderCycles(today);
     renderList(today);
+    $('open-deleted').hidden = !state.deleted.length;
     $('open-deleted').textContent = `Deleted items (${state.deleted.length})`;
     if (focusKey) {
       const el = document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
@@ -159,11 +160,11 @@
   function renderSummary() {
     const c = I.counts(state.items);
     const tile = (key, status, label, n) => h('button', {
-      type: 'button', class: status && 'is-' + status, 'data-key': 'tile-' + key,
+      type: 'button', class: 'is-' + status, 'data-key': 'tile-' + key,
       'aria-pressed': String(view === VIEWS[key]), onclick: () => go(key),
-    }, status && jar(status), h('b', {}, String(n)), h('span', {}, label));
+    }, jar(status), h('b', {}, String(n)), h('span', {}, label));
+    $('total').textContent = plural(c.total);
     $('summary').replaceChildren(
-      tile('', null, 'Total items', c.total),
       tile('in-stock', 'in', 'In stock', c.in),
       tile('running-low', 'low', 'Running low', c.low),
       tile('out-of-stock', 'out', 'Out of stock', c.out),
@@ -173,10 +174,10 @@
 
   function dueText(cycle, today) {
     const due = I.reviewDue(state, cycle, today);
-    if (due.kind === 'unset') return { text: 'No start date yet' };
+    if (due.kind === 'unset') return { text: 'No date set' };
     if (due.kind === 'today') return { text: 'Due today', now: true };
-    if (due.kind === 'overdue') return { text: `Was due ${formatDate(due.date, today)}`, now: true };
-    return { text: `Next due ${formatDate(due.date, today)}` };
+    if (due.kind === 'overdue') return { text: 'Overdue', now: true };
+    return { text: `Due ${formatDate(due.date, today)}` };
   }
 
   const inCycle = (value) => state.items.filter((i) => (i.cycle || null) === value);
@@ -184,21 +185,16 @@
   function renderCycles(today) {
     $('cycles').replaceChildren(...I.SCHEDULED.map((cycle) => {
       const due = dueText(cycle, today);
-      const last = I.lastReview(state, cycle);
       return h('button', {
         type: 'button', class: 'cycle', 'data-key': 'cycle-' + cycle,
         'aria-pressed': String(view === VIEWS[cycle]), onclick: () => go(cycle),
-      },
-      h('strong', {}, `${I.CYCLES[cycle]} review`),
-      h('span', { class: 'due' + (due.now ? ' now' : '') }, due.text),
-      h('span', { class: 'last' }, `${plural(inCycle(cycle).length)}, ${last ? 'last finished ' + formatDate(last, today) : 'no review finished yet'}`));
+      }, h('strong', {}, I.CYCLES[cycle]), h('span', { class: due.now && 'now' }, due.text));
     }));
     const link = (key, text) => h('button', { type: 'button', class: 'link', 'data-key': 'link-' + key, onclick: () => go(key) }, text);
     const none = inCycle(null).length;
     $('also').replaceChildren(...[
-      !state.settings.fortnightlyAnchor && h('button', { type: 'button', class: 'link', 'data-key': 'set-anchor', onclick: openSettings }, 'Choose the fortnightly start date'),
       link('on-demand', `On demand items (${inCycle('prn').length})`),
-      none > 0 && link('no-cycle', `Items with no review cycle (${none})`),
+      none > 0 && link('no-cycle', `No review cycle (${none})`),
     ].filter(Boolean));
   }
 
@@ -244,15 +240,20 @@
 
     const narrowed = query || filtering();
     let note = narrowed ? `${shown.length} of ${plural(all.length)}` : plural(all.length);
-    if (!narrowed && view.type === 'all' && all.length && I.counts(all).unchecked === all.length) {
-      note += '. None checked yet. Tap an item to set its status, or start with a review.';
+    if (!narrowed && view.type === 'all') note = ''; // the total is already in the header
+    if (reviewing()) {
+      const last = I.lastReview(state, view.value);
+      if (last) note += `, last finished ${formatDate(last, today)}`;
     }
-    if (!narrowed && view === VIEWS['on-demand']) note += '. These aren’t part of a scheduled review.';
     $('list-note').textContent = note;
     $('show-all').hidden = view.type === 'all' && !narrowed;
 
     $('review-bar').hidden = !reviewing();
-    if (reviewing()) $('review-bar-text').textContent = dueText(view.value, today).text;
+    if (reviewing()) {
+      $('review-bar-text').replaceChildren(view.value === 'fortnightly' && !state.settings.fortnightlyAnchor
+        ? h('button', { type: 'button', class: 'link', 'data-key': 'set-anchor', onclick: openSettings }, 'Choose start date')
+        : dueText(view.value, today).text);
+    }
 
     const list = (items) => h('ul', { class: 'items', role: 'list' }, items.map(row));
     const byCategory = (items) => Object.keys(I.CATEGORIES).flatMap((c) => {
@@ -288,13 +289,13 @@
       h('div', { class: 'item' + (quick ? ' reviewing' : '') },
         h('button', { type: 'button', class: 'name', 'data-key': 'name-' + item.id, 'aria-label': `Edit ${item.name}`, onclick: () => openItem(item.id) }, item.name),
         h('div', { class: 'facts' },
-          h('span', { class: 'fact-cycle' }, I.CYCLES[item.cycle] || 'No review cycle'),
+          quick ? status === 'unchecked' && h('span', { class: 'fact-cycle' }, I.STATUSES.unchecked)
+            : item.cycle && h('span', { class: 'fact-cycle' }, I.CYCLES[item.cycle]),
           item.place && h('span', { class: 'fact-place' }, I.PLACES[item.place]),
           !I.isBlank(item.reserve) && h('span', { class: 'fact-reserve' }, `Reserve: ${item.reserve}`)),
-        h('div', { class: 'status is-' + status }, jar(status), I.STATUSES[status]),
+        !quick && h('div', { class: 'status is-' + status }, status !== 'unchecked' && jar(status), I.STATUSES[status]),
         quick,
         h('div', { class: 'desk' },
-          h('button', { type: 'button', class: 'btn quiet', 'aria-label': `Edit ${item.name}`, onclick: () => openItem(item.id) }, 'Edit'),
           h('button', { type: 'button', class: 'btn quiet remove', 'aria-label': `Delete ${item.name}`, onclick: () => remove(item.id) }, 'Delete'))));
     addSwipe(li);
     return li;
@@ -371,7 +372,7 @@
     }));
     $('f-cycle').replaceChildren(
       ...(item.cycle ? [] : [h('option', { value: '' }, editing ? 'No review cycle' : 'Choose a cycle')]),
-      ...Object.entries(I.CYCLES).map(([value, label]) => h('option', { value }, label.replace(' (PRN)', ''))));
+      ...Object.entries(I.CYCLES).map(([value, label]) => h('option', { value }, label)));
     $('f-cycle').value = item.cycle || '';
     $('f-category').replaceChildren(...Object.entries(I.CATEGORIES).map(([value, label]) => h('option', { value }, label)));
     $('f-category').value = item.category;

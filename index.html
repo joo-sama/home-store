@@ -12,9 +12,11 @@
 </head>
 <body>
   <header class="top">
-    <h1>Milgoma <span>Home Store Stocktake</span></h1>
-    <button type="button" class="btn quiet" id="open-settings">Settings</button>
-    <button type="button" class="btn primary" id="add-item">Add item</button>
+    <h1>Milgoma Home Store <span id="total"></span></h1>
+    <button type="button" class="btn quiet icon" id="open-settings" aria-label="Settings" title="Settings">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+    </button>
+    <button type="button" class="btn primary" id="add-item" aria-label="Add item">Add</button>
   </header>
 
   <main>
@@ -27,7 +29,6 @@
     <section aria-labelledby="reviews-title">
       <h2 id="reviews-title">Reviews</h2>
       <div class="cycles" id="cycles"></div>
-      <div class="also" id="also"></div>
     </section>
 
     <section aria-labelledby="list-title" id="list-section">
@@ -36,7 +37,7 @@
           <h2 id="list-title" tabindex="-1"></h2>
           <p id="list-note" aria-live="polite"></p>
         </div>
-        <button type="button" class="btn quiet" id="show-all">Show all items</button>
+        <button type="button" class="btn quiet" id="show-all">Show all</button>
       </div>
       <div class="find">
         <label for="search" class="sr">Search items by name</label>
@@ -51,8 +52,8 @@
   </main>
 
   <footer>
+    <div id="also"></div>
     <button type="button" class="link" id="open-deleted">Deleted items</button>
-    <p>Your list is saved in this browser only.</p>
   </footer>
 
   <div class="dock">
@@ -94,7 +95,7 @@
       </div>
       <div class="field">
         <label for="f-reserve">Reserve quantity <small>(optional)</small></label>
-        <input id="f-reserve" type="text" maxlength="40" autocomplete="off" placeholder="For example 2, or 2 packs">
+        <input id="f-reserve" type="text" maxlength="40" autocomplete="off" placeholder="For example, 2 packs">
       </div>
       <dl class="extra" id="f-extra" hidden></dl>
       <div class="actions">
@@ -114,11 +115,10 @@
         <legend id="anchor-legend"></legend>
         <div class="choices two" id="anchor-choices"></div>
       </fieldset>
-      <p class="hint">It then repeats every two weeks from that Saturday.</p>
     </section>
     <section>
       <h3>Backup</h3>
-      <p>Your list is saved in this browser only. It does not appear on your other devices by itself, and clearing your browser data removes it. Some browsers, including Safari, can also clear it if you don’t visit for a while.</p>
+      <p>Your list is saved in this browser only. Clearing your browser data removes it, and Safari may clear it if you don’t visit for a while, so download a backup now and then.</p>
       <p id="last-backup"></p>
       <div class="row-actions">
         <button type="button" class="btn" id="export">Download backup</button>
@@ -126,7 +126,7 @@
         <input type="file" id="import-file" accept=".json,.csv,application/json,text/csv" hidden>
       </div>
       <p class="error" id="import-error" role="alert"></p>
-      <p class="hint">Import a backup from this site, or a JSON or CSV list from another tracker. You’ll see what will change first.</p>
+      <p class="hint">Import a backup, or a JSON or CSV list. You’ll see what will change first.</p>
     </section>
   </dialog>
 
