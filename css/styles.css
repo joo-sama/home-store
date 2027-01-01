@@ -1,7 +1,7 @@
 @font-face {
-  font-family: 'Nunito';
-  src: url('../fonts/nunito.woff2') format('woff2');
-  font-weight: 200 1000;
+  font-family: 'Figtree';
+  src: url('../fonts/figtree.woff2') format('woff2');
+  font-weight: 300 900;
   font-display: swap;
 }
 
@@ -54,7 +54,7 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font: 1.0625rem/1.45 'Nunito', ui-rounded, system-ui, sans-serif;
+  font: 1.0625rem/1.45 'Figtree', system-ui, sans-serif;
   padding-bottom: env(safe-area-inset-bottom);
 }
 h1, h2, h3, p, dl, dd { margin: 0; }

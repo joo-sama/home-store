@@ -10,4 +10,4 @@ Open `index.html` in a browser, or host the folder anywhere that serves static f
 - `js/app.js`: the page itself.
 - `npm test` runs the rule checks (Node 22 or later, nothing to install).
 
-The font is Nunito, under the licence in `fonts/LICENSE`.
+The font is Figtree, under the licence in `fonts/LICENSE`.
