@@ -102,74 +102,76 @@
     if (message) toast(message, before);
   }
 
-  // ---------- What the list is showing ----------
+  // ---------- Filters ----------
 
-  // The address hash holds the view, so refresh and Back work.
-  const VIEWS = {
-    '': { type: 'all' }, 'running-low': { type: 'status', value: 'low' }, 'out-of-stock': { type: 'status', value: 'out' },
-    'in-stock': { type: 'status', value: 'in' }, 'not-checked': { type: 'status', value: 'unchecked' },
-    weekly: { type: 'cycle', value: 'weekly' }, fortnightly: { type: 'cycle', value: 'fortnightly' }, monthly: { type: 'cycle', value: 'monthly' },
-    'on-demand': { type: 'cycle', value: 'prn' }, 'no-cycle': { type: 'cycle', value: null },
-  };
-  let view = VIEWS[''];
+  // One choice per group; groups combine. The address hash holds them so a refresh keeps them.
+  const NO_FILTER = { status: '', cycle: '', category: '', place: '' };
+  const filter = { ...NO_FILTER };
   let lowFirst = new Set(); // Low/out items when the review was opened, so rows don't jump while updating.
-  const filter = { category: '', place: '' }; // Narrow whichever view is open.
-  const filtering = () => !!(filter.category || filter.place);
-  const clearFilters = () => { filter.category = ''; filter.place = ''; $('search').value = ''; };
-  const reviewing = () => view.type === 'cycle' && I.SCHEDULED.includes(view.value);
-  const isLow = (i) => ['low', 'out'].includes(I.statusOf(i));
+  const reviewing = () => I.SCHEDULED.includes(filter.cycle);
+  const filtering = () => Object.values(filter).some(Boolean);
 
-  function readView() {
-    const key = location.hash.slice(1);
-    view = Object.hasOwn(VIEWS, key) ? VIEWS[key] : VIEWS[''];
-    lowFirst = new Set(state.items.filter(isLow).map((i) => i.id));
-    $('search').value = '';
+  const TESTS = {
+    status: (i, v) => I.statusOf(i) === v || (v === 'lowout' && ['low', 'out'].includes(I.statusOf(i))),
+    cycle: (i, v) => (i.cycle || 'none') === v,
+    category: (i, v) => i.category === v || (v === 'food' && I.FOOD.includes(i.category)),
+    place: (i, v) => I.soldIn(i, v),
+  };
+  const LABELS = {
+    status: { in: 'In stock', low: 'Running low', out: 'Out of stock', lowout: 'Low or out', unchecked: 'Not checked' },
+    cycle: { ...I.CYCLES, none: 'No cycle' },
+    category: { food: 'All food', ...I.CATEGORIES },
+    place: { shika: 'Shika', samaru: 'Samaru' },
+  };
+  const GROUPS = { status: 'Stock', cycle: 'Review', place: 'Where to buy', category: 'Category' };
+
+  // Items passing every filter, except the named group when counting its options.
+  const passing = (except) => state.items.filter((i) =>
+    Object.keys(filter).every((g) => g === except || !filter[g] || TESTS[g](i, filter[g])));
+
+  function startReviewOrder() {
+    lowFirst = new Set(state.items.filter((i) => TESTS.status(i, 'lowout')).map((i) => i.id));
   }
 
-  function go(key) {
-    if (location.hash.slice(1) === key) return;
-    if (key) location.hash = key;
-    else { history.pushState(null, '', location.pathname + location.search); onView(); }
-  }
+  const LINKS = { // Addresses used before filters were combined.
+    'running-low': 'status=low', 'out-of-stock': 'status=out', 'in-stock': 'status=in', 'not-checked': 'status=unchecked',
+    weekly: 'cycle=weekly', fortnightly: 'cycle=fortnightly', monthly: 'cycle=monthly', 'on-demand': 'cycle=prn', 'no-cycle': 'cycle=none',
+  };
 
-  function onView() {
-    readView();
-    render();
-    if (view.type !== 'all') {
-      $('list-section').scrollIntoView();
-      $('list-title').focus({ preventScroll: true });
+  function readFilters() {
+    const hash = location.hash.slice(1);
+    const params = new URLSearchParams(Object.hasOwn(LINKS, hash) ? LINKS[hash] : hash);
+    for (const g of Object.keys(filter)) {
+      const v = params.get(g);
+      filter[g] = v && Object.hasOwn(LABELS[g], v) ? v : '';
     }
+    startReviewOrder();
   }
+
+  function setFilters(changes) {
+    const cycle = filter.cycle;
+    Object.assign(filter, changes);
+    if (filter.cycle !== cycle) startReviewOrder();
+    const params = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString();
+    history.replaceState(null, '', location.pathname + location.search + (params ? '#' + params : ''));
+    render();
+  }
+
+  function clearAll() { $('search').value = ''; setFilters(NO_FILTER); }
 
   // ---------- Drawing ----------
 
   function render() {
     const focusKey = document.activeElement && document.activeElement.dataset.key;
     const today = I.localToday();
-    renderSummary();
-    renderCycles(today);
+    renderHeader(today);
+    renderFilters(today);
     renderList(today);
-    $('open-deleted').hidden = !state.deleted.length;
-    $('open-deleted').textContent = `Deleted items (${state.deleted.length})`;
+    $('open-deleted').textContent = `View deleted items (${state.deleted.length})`;
     if (focusKey) {
       const el = document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`);
       if (el) el.focus({ preventScroll: true });
     }
-  }
-
-  function renderSummary() {
-    const c = I.counts(state.items);
-    const tile = (key, status, label, n) => h('button', {
-      type: 'button', class: 'is-' + status, 'data-key': 'tile-' + key,
-      'aria-pressed': String(view === VIEWS[key]), onclick: () => go(key),
-    }, jar(status), h('b', {}, String(n)), h('span', {}, label));
-    $('total').textContent = plural(c.total);
-    $('summary').replaceChildren(
-      tile('in-stock', 'in', 'In stock', c.in),
-      tile('running-low', 'low', 'Running low', c.low),
-      tile('out-of-stock', 'out', 'Out of stock', c.out),
-      tile('not-checked', 'unchecked', 'Not checked', c.unchecked),
-    );
   }
 
   function dueText(cycle, today) {
@@ -180,80 +182,57 @@
     return { text: `Due ${formatDate(due.date, today)}` };
   }
 
-  const inCycle = (value) => state.items.filter((i) => (i.cycle || null) === value);
+  function renderHeader(today) {
+    $('total').textContent = plural(state.items.length);
+    const due = reviewing() ? [] : I.SCHEDULED.filter((c) => dueText(c, today).now);
+    $('due').hidden = !due.length;
+    $('due').replaceChildren(...due.map((c) => h('button', {
+      type: 'button', class: 'due', 'data-key': 'due-' + c, onclick: () => { clearAll(); setFilters({ cycle: c }); },
+    }, h('span', {}, `${I.CYCLES[c]} review ${dueText(c, today).text.toLowerCase()}`), h('strong', {}, 'Start'))));
+  }
 
-  function renderCycles(today) {
-    $('cycles').replaceChildren(...I.SCHEDULED.map((cycle) => {
-      const due = dueText(cycle, today);
-      return h('button', {
-        type: 'button', class: 'cycle', 'data-key': 'cycle-' + cycle,
-        'aria-pressed': String(view === VIEWS[cycle]), onclick: () => go(cycle),
-      }, h('strong', {}, I.CYCLES[cycle]), h('span', { class: due.now && 'now' }, due.text));
+  function renderFilters(today) {
+    const none = state.items.some((i) => !i.cycle);
+    $('filter-groups').replaceChildren(...Object.entries(GROUPS).map(([g, title]) => {
+      const pool = passing(g);
+      const values = Object.keys(LABELS[g]).filter((v) => v !== 'none' || none || filter.cycle === 'none');
+      return h('fieldset', { class: 'group-' + g }, h('legend', {}, title), h('div', { class: 'chips' }, values.map((v) => {
+        const due = g === 'cycle' && I.SCHEDULED.includes(v) && dueText(v, today);
+        return h('button', {
+          type: 'button', class: 'chip', 'data-key': `chip-${g}-${v}`, 'aria-pressed': String(filter[g] === v),
+          onclick: () => setFilters({ [g]: filter[g] === v ? '' : v }),
+        }, LABELS[g][v], ' ', h('small', {}, String(pool.filter((i) => TESTS[g](i, v)).length)),
+        due && h('small', { class: 'when' + (due.now ? ' now' : '') }, due.text));
+      })));
     }));
-    const link = (key, text) => h('button', { type: 'button', class: 'link', 'data-key': 'link-' + key, onclick: () => go(key) }, text);
-    const none = inCycle(null).length;
-    $('also').replaceChildren(...[
-      link('on-demand', `On demand items (${inCycle('prn').length})`),
-      none > 0 && link('no-cycle', `No review cycle (${none})`),
-    ].filter(Boolean));
-  }
-
-  function viewItems() {
-    if (view.type === 'status') return state.items.filter((i) => I.statusOf(i) === view.value);
-    if (view.type === 'cycle') return inCycle(view.value);
-    return state.items.slice();
-  }
-
-  const inCategory = (i, c) => !c || (c === 'food' ? I.FOOD.includes(i.category) : i.category === c);
-  const inPlace = (i, p) => !p || I.soldIn(i, p);
-
-  function renderFilters(all) {
-    // Counts match what choosing the option would show.
-    const placed = all.filter((i) => inPlace(i, filter.place));
-    const option = (value, label) => h('option', { value }, `${label} (${placed.filter((i) => inCategory(i, value)).length})`);
-    const food = I.FOOD;
-    $('by-category').replaceChildren(
-      h('option', { value: '' }, 'All categories'), option('food', 'All food'),
-      h('optgroup', { label: 'Food' }, food.map((c) => option(c, I.CATEGORIES[c]))),
-      h('optgroup', { label: 'Everything else' }, Object.keys(I.CATEGORIES).filter((c) => !food.includes(c)).map((c) => option(c, I.CATEGORIES[c]))));
-    $('by-category').value = filter.category;
-    $('by-place').replaceChildren(h('option', { value: '' }, 'All places'), ...['shika', 'samaru'].map((p) =>
-      h('option', { value: p }, `${I.PLACES[p]} (${all.filter((i) => inPlace(i, p) && inCategory(i, filter.category)).length})`)));
-    $('by-place').value = filter.place;
-    for (const id of ['by-category', 'by-place']) $(id).classList.toggle('on', !!$(id).value);
+    $('clear-filter').hidden = !filtering();
+    const on = Object.keys(GROUPS).filter((g) => filter[g]);
+    $('open-filter').classList.toggle('on', on.length > 0);
+    $('active').hidden = !on.length;
+    $('active').replaceChildren(...on.map((g) => h('button', {
+      type: 'button', class: 'chip', 'aria-label': `Remove filter: ${LABELS[g][filter[g]]}`, onclick: () => { setFilters({ [g]: '' }); $('open-filter').focus({ preventScroll: true }); },
+    }, LABELS[g][filter[g]], h('span', { 'aria-hidden': 'true' }, '×'))));
   }
 
   function renderList(today) {
-    const all = viewItems().sort(byName);
-    renderFilters(all);
-    const chosen = all.filter((i) => inCategory(i, filter.category) && inPlace(i, filter.place));
+    const pool = passing().sort(byName);
     const query = $('search').value.trim();
     const key = I.nameKey(query);
     const plain = query.toLowerCase();
-    const shown = query ? chosen.filter((i) => i.name.toLowerCase().includes(plain) || (key && I.nameKey(i.name).includes(key))) : chosen;
+    const shown = query ? pool.filter((i) => i.name.toLowerCase().includes(plain) || (key && I.nameKey(i.name).includes(key))) : pool;
 
-    let title = 'All items';
-    if (view.type === 'status') title = I.STATUSES[view.value];
-    else if (reviewing()) title = `${I.CYCLES[view.value]} review`;
-    else if (view.type === 'cycle') title = view.value ? 'On demand items' : 'Items with no review cycle';
-    $('list-title').textContent = title;
-
-    const narrowed = query || filtering();
-    let note = narrowed ? `${shown.length} of ${plural(all.length)}` : plural(all.length);
-    if (!narrowed && view.type === 'all') note = ''; // the total is already in the header
+    let note = query || filtering() ? plural(shown.length) : '';
     if (reviewing()) {
-      const last = I.lastReview(state, view.value);
+      const last = I.lastReview(state, filter.cycle);
+      const due = dueText(filter.cycle, today).text;
+      note += `, ${due[0].toLowerCase()}${due.slice(1)}`;
       if (last) note += `, last finished ${formatDate(last, today)}`;
     }
     $('list-note').textContent = note;
-    $('show-all').hidden = view.type === 'all' && !narrowed;
+    $('apply-filter').textContent = `Show ${plural(shown.length)}`;
 
     $('review-bar').hidden = !reviewing();
-    if (reviewing()) {
-      $('review-bar-text').replaceChildren(view.value === 'fortnightly' && !state.settings.fortnightlyAnchor
-        ? h('button', { type: 'button', class: 'link', 'data-key': 'set-anchor', onclick: openSettings }, 'Choose start date')
-        : dueText(view.value, today).text);
-    }
+    $('set-anchor').hidden = filter.cycle !== 'fortnightly' || !!state.settings.fortnightlyAnchor;
 
     const list = (items) => h('ul', { class: 'items', role: 'list' }, items.map(row));
     const byCategory = (items) => Object.keys(I.CATEGORIES).flatMap((c) => {
@@ -262,19 +241,17 @@
     });
     const out = [];
     if (!shown.length) {
-      const anyPlace = filter.place && state.items.some((i) => inPlace(i, filter.place));
-      out.push(h('p', { class: 'empty' }, filter.place && !anyPlace
-        ? `No items are set to ${I.PLACES[filter.place]} yet. To add one, open an item and choose “Where to buy”.`
-        : filtering() ? 'No items here match your search and filters.' : query ? `No items here match “${query}”.`
-        : view.type === 'status' ? `No items are marked “${I.STATUSES[view.value]}”.`
-          : view.type === 'cycle' ? 'No items here.' : 'Your inventory is empty. Use “Add item” to start your list.'));
+      const noPlace = filter.place && !state.items.some((i) => I.soldIn(i, filter.place));
+      out.push(h('div', { class: 'empty' }, h('p', {}, !state.items.length ? 'Your inventory is empty. Use “Add” to start your list.'
+        : noPlace ? `No items are set to ${I.PLACES[filter.place]} yet. To add one, open an item and choose “Where to buy”.`
+          : 'No items match.'),
+      state.items.length > 0 && h('button', { type: 'button', class: 'btn', id: 'show-all', onclick: clearAll }, 'Show all items')));
     } else if (reviewing()) {
       const first = shown.filter((i) => lowFirst.has(i.id));
-      const rest = shown.filter((i) => !lowFirst.has(i.id));
       if (first.length) out.push(h('h3', { class: 'group' }, 'Running low and out of stock'), list(first));
-      out.push(...byCategory(rest));
+      out.push(...byCategory(shown.filter((i) => !lowFirst.has(i.id))));
     } else out.push(...byCategory(shown));
-    $('list').replaceChildren(...out.filter(Boolean));
+    $('list').replaceChildren(...out);
   }
 
   function row(item) {
@@ -359,7 +336,7 @@
 
   function openItem(id) {
     editing = id ? find(id) : null;
-    const item = editing || { name: '', status: 'unchecked', reserve: null, cycle: view.type === 'cycle' ? view.value : null,
+    const item = editing || { name: '', status: 'unchecked', reserve: null, cycle: I.CYCLES[filter.cycle] ? filter.cycle : null,
       category: I.CATEGORIES[filter.category] ? filter.category : 'other', place: filter.place || null };
     $('item-title').textContent = editing ? 'Edit item' : 'Add item';
     $('f-name').value = item.name;
@@ -464,19 +441,18 @@
     commit(() => { state.deleted = state.deleted.filter((x) => x.id !== doomed); });
     renderDeleted();
   });
-  $('open-deleted').addEventListener('click', () => { renderDeleted(); $('deleted-dialog').showModal(); });
+  $('open-deleted').addEventListener('click', () => { $('settings-dialog').close(); renderDeleted(); $('deleted-dialog').showModal(); });
 
   // ---------- Reviews ----------
 
   $('finish-review').addEventListener('click', () => {
-    const cycle = view.value;
+    const cycle = filter.cycle;
     const date = I.localToday();
     commit(() => {
       if (!state.reviews.some((r) => r.cycle === cycle && r.date === date)) state.reviews.push({ cycle, date });
     }, `${I.CYCLES[cycle]} review finished.`);
     const [message, snapshot] = [$('toast-text').textContent, undoText];
-    clearFilters();
-    go('');
+    clearAll();
     toast(message, snapshot);
     window.scrollTo(0, 0);
   });
@@ -568,18 +544,11 @@
   // ---------- Page events ----------
 
   $('add-item').addEventListener('click', () => openItem(null));
-  $('show-all').addEventListener('click', () => {
-    clearFilters();
-    if (location.hash) go('');
-    else { render(); $('list-title').focus({ preventScroll: true }); }
-  });
-  for (const [id, key] of [['by-category', 'category'], ['by-place', 'place']]) {
-    $(id).addEventListener('change', (e) => {
-      filter[key] = e.target.value;
-      renderList(I.localToday());
-      $('list-section').scrollIntoView();
-    });
-  }
+  $('set-anchor').addEventListener('click', openSettings);
+  $('open-filter').addEventListener('click', () => $('filter-dialog').showModal());
+  $('filter-dialog').addEventListener('click', (e) => { if (e.target === $('filter-dialog')) $('filter-dialog').close(); });
+  $('filter-dialog').addEventListener('close', () => window.scrollTo(0, 0));
+  $('clear-filter').addEventListener('click', () => { setFilters(NO_FILTER); $('apply-filter').focus(); });
   $('search').addEventListener('input', () => renderList(I.localToday()));
   $('toast-undo').addEventListener('click', () => {
     if (!undoText) return;
@@ -589,8 +558,7 @@
     render();
   });
   document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
-  window.addEventListener('hashchange', onView);
-  window.addEventListener('popstate', () => { if (!location.hash) onView(); });
+  window.addEventListener('hashchange', () => { readFilters(); render(); });
   // Keep two open tabs in step.
   window.addEventListener('storage', (e) => {
     if (e.key !== STORE || e.newValue === null) return;
@@ -604,6 +572,6 @@
 
   load();
   if (I.addLaterItems(state, globalThis.LATER_ITEMS)) save();
-  readView();
+  readFilters();
   render();
 })();

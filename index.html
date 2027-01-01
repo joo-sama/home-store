@@ -14,47 +14,29 @@
   <header class="top">
     <h1>Milgoma Home Store <span id="total"></span></h1>
     <button type="button" class="btn quiet icon" id="open-settings" aria-label="Settings" title="Settings">
-      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.400 15a1.650 1.650 0 0 0 .33 1.820l.06.06a2 2 0 1 1-2.830 2.830l-.06-.06a1.650 1.650 0 0 0-2.800 1.170V21a2 2 0 1 1-4 0v-.09a1.650 1.650 0 0 0-2.900-1.080l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06A1.650 1.650 0 0 0 3.090 14H3a2 2 0 1 1 0-4h.09a1.650 1.650 0 0 0 1.170-2.800l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06A1.650 1.650 0 0 0 10 3.090V3a2 2 0 1 1 4 0v.09a1.650 1.650 0 0 0 2.900 1.080l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06A1.650 1.650 0 0 0 20.910 10H21a2 2 0 1 1 0 4h-.09a1.650 1.650 0 0 0-1.510 1z"/></svg>
     </button>
     <button type="button" class="btn primary" id="add-item" aria-label="Add item">Add</button>
   </header>
 
   <main>
     <p class="problem" id="problem" role="alert" hidden></p>
-
-    <section aria-label="Stock summary">
-      <div class="shelf" id="summary"></div>
-    </section>
-
-    <section aria-labelledby="reviews-title">
-      <h2 id="reviews-title">Reviews</h2>
-      <div class="cycles" id="cycles"></div>
-    </section>
-
+    <div id="due"></div>
     <section aria-labelledby="list-title" id="list-section">
-      <div class="list-head">
-        <div>
-          <h2 id="list-title" tabindex="-1"></h2>
-          <p id="list-note" aria-live="polite"></p>
-        </div>
-        <button type="button" class="btn quiet" id="show-all">Show all</button>
-      </div>
       <div class="find">
         <label for="search" class="sr">Search items by name</label>
         <input type="search" id="search" placeholder="Search items" autocomplete="off" enterkeyhint="search">
-        <label for="by-category" class="sr">Show a category</label>
-        <select id="by-category"></select>
-        <label for="by-place" class="sr">Show items from a place</label>
-        <select id="by-place"></select>
+        <button type="button" class="btn" id="open-filter">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+          Filter
+        </button>
       </div>
+      <h2 id="list-title" class="sr" tabindex="-1">Items</h2>
+      <div class="active" id="active"></div>
+      <div class="note"><p id="list-note" aria-live="polite"></p><button type="button" class="link" id="set-anchor">Choose start date</button></div>
       <div id="list"></div>
     </section>
   </main>
-
-  <footer>
-    <div id="also"></div>
-    <button type="button" class="link" id="open-deleted">Deleted items</button>
-  </footer>
 
   <div class="dock">
     <div class="toast" id="toast" hidden>
@@ -62,10 +44,15 @@
       <button type="button" id="toast-undo">Undo</button>
     </div>
     <div class="review-bar" id="review-bar" hidden>
-      <span id="review-bar-text"></span>
       <button type="button" class="btn primary" id="finish-review">Finish review</button>
     </div>
   </div>
+
+  <dialog id="filter-dialog" class="sheet" aria-labelledby="filter-title">
+    <div class="dialog-head"><h2 id="filter-title">Filter</h2><button type="button" class="btn quiet" id="clear-filter">Clear</button></div>
+    <div id="filter-groups"></div>
+    <div class="sheet-foot"><button type="button" class="btn primary" id="apply-filter" data-close></button></div>
+  </dialog>
 
   <dialog id="item-dialog" aria-labelledby="item-title">
     <form id="item-form" novalidate>
@@ -127,6 +114,10 @@
       </div>
       <p class="error" id="import-error" role="alert"></p>
       <p class="hint">Import a backup, or a JSON or CSV list. You’ll see what will change first.</p>
+    </section>
+    <section>
+      <h3>Deleted items</h3>
+      <div class="row-actions"><button type="button" class="btn" id="open-deleted"></button></div>
     </section>
   </dialog>
 
