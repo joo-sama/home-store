@@ -141,7 +141,7 @@
   // ---------- State ----------
 
   function emptyState() {
-    return { app: APP_ID, version: 1, items: [], deleted: [], reviews: [], settings: { fortnightlyAnchor: null, lastBackup: null } };
+    return { app: APP_ID, version: 1, items: [], deleted: [], reviews: [], settings: { fortnightlyAnchor: null, lastBackup: null, added: [] } };
   }
 
   function starterState(list) {
@@ -154,6 +154,21 @@
     }
     return state;
   }
+
+  // Adds each later item once. An item already here, or deleted by the owner, is left alone.
+  function addLaterItems(state, later) {
+    let changed = false;
+    for (const { key, name, cycle } of later) {
+      if (state.settings.added.includes(key)) continue;
+      state.settings.added.push(key);
+      changed = true;
+      if (findByName(state.items, name) || findByName(state.deleted, name)) continue;
+      state.items.push({ id: newId(), name, status: 'unchecked', reserve: null, cycle, category: defaultCategory(name), place: null });
+    }
+    return changed;
+  }
+
+  const readAdded = (v) => (Array.isArray(v) ? v.filter((k) => typeof k === 'string') : []);
 
   // ---------- Dates: always 'YYYY-MM-DD' in the owner's local calendar ----------
 
@@ -294,7 +309,7 @@
     else if (data === null) raw = parseCsv(text);
     else raw = [];
 
-    const result = { isBackup, records: [], deleted: [], reviews: [], anchor: null, lastBackup: null, repeated: [], skipped: 0 };
+    const result = { isBackup, records: [], deleted: [], reviews: [], anchor: null, lastBackup: null, added: [], repeated: [], skipped: 0 };
     for (const entry of raw) {
       const rec = readRecord(entry);
       if (!rec) { result.skipped++; continue; }
@@ -310,6 +325,7 @@
     const settings = (data && !Array.isArray(data) && data.settings) || {};
     const anchor = settings.fortnightlyAnchor || (data && data.fortnightlyAnchor);
     if (isSaturday(anchor)) result.anchor = anchor;
+    result.added = readAdded(settings.added);
     if (isDate(settings.lastBackup)) result.lastBackup = settings.lastBackup;
     if (data && Array.isArray(data.reviews)) {
       result.reviews = data.reviews.filter((r) => r && SCHEDULED.includes(r.cycle) && isDate(r.date))
@@ -371,6 +387,7 @@
     state.reviews = parsed.reviews;
     state.settings.fortnightlyAnchor = parsed.anchor;
     state.settings.lastBackup = parsed.lastBackup;
+    state.settings.added = parsed.added;
     return state;
   }
 
@@ -393,13 +410,14 @@
     state.reviews = (Array.isArray(data.reviews) ? data.reviews : []).filter((r) => r && SCHEDULED.includes(r.cycle) && isDate(r.date));
     const s = data.settings || {};
     state.settings.fortnightlyAnchor = isSaturday(s.fortnightlyAnchor) ? s.fortnightlyAnchor : null;
+    state.settings.added = readAdded(s.added);
     state.settings.lastBackup = isDate(s.lastBackup) ? s.lastBackup : null;
     return state;
   }
 
   root.Inventory = {
     STATUSES, CYCLES, CATEGORIES, FOOD, PLACES, SCHEDULED, defaultCategory, soldIn, newId, nameKey, findByName, findNearMatch, statusOf, counts, isBlank,
-    starterState, loadState, localToday, addDays, fromIso, isSaturday, saturdayOnOrAfter, dueDates,
+    starterState, addLaterItems, loadState, localToday, addDays, fromIso, isSaturday, saturdayOnOrAfter, dueDates,
     lastReview, reviewDue, parseImport, planImport, mergeImport, stateFromImport,
   };
 })(globalThis);

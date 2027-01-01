@@ -104,7 +104,7 @@ test('CSV import, repeated names and unusable files', () => {
 test('every supplied and older item has exactly one category', () => {
   const placed = Object.values(globalThis.STARTER_CATEGORIES).flat();
   assert.equal(new Set(placed.map(I.nameKey)).size, placed.length);
-  assert.equal(placed.length, 158);
+  assert.equal(placed.length, 159);
   for (const i of start().items) assert.notEqual(i.category, 'other', i.name);
   for (const c of Object.keys(globalThis.STARTER_CATEGORIES)) assert.ok(I.CATEGORIES[c]);
 });
@@ -128,4 +128,21 @@ test('places are never guessed, and "both" counts for either', () => {
   assert.ok(!I.soldIn({ place: 'samaru' }, 'shika') && !I.soldIn({ place: null }, 'shika'));
   const rec = I.parseImport('[{"name":"Rice","location":"Top shelf"},{"name":"Yam","location":"SAMARU"}]').records;
   assert.deepEqual([rec[0].item.place, rec[0].item.extra, rec[1].item.place], [null, { location: 'Top shelf' }, 'samaru']);
+});
+
+test('later items are added once, and never come back after deletion', () => {
+  const later = globalThis.LATER_ITEMS;
+  const s = I.loadState(JSON.stringify({ items: [{ id: 'a', name: 'Milk', status: 'low', reserve: '1', cycle: 'weekly' }] }));
+  const milk = JSON.stringify(s.items[0]);
+  assert.equal(I.addLaterItems(s, later), true);
+  assert.equal(JSON.stringify(s.items[0]), milk);
+  const added = get(s, 'Activated charcoal');
+  assert.deepEqual([added.status, added.reserve, added.cycle, added.category], ['unchecked', null, null, 'toiletries']);
+  s.items.pop();
+  const again = I.loadState(JSON.stringify(s));
+  assert.equal(I.addLaterItems(again, later), false);
+  assert.equal(again.items.length, 1);
+  const own = I.loadState(JSON.stringify({ items: [{ name: 'activated charcoal', status: 'in' }] }));
+  I.addLaterItems(own, later);
+  assert.deepEqual([own.items.length, own.items[0].status], [1, 'in']);
 });

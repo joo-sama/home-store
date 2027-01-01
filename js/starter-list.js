@@ -50,6 +50,12 @@
     ],
   };
 
+  // Items added after the site was first published. Each is added once to lists
+  // already saved in a browser. Never reuse or change a key.
+  root.LATER_ITEMS = [
+    { key: 'activated-charcoal', name: 'Activated charcoal', cycle: null },
+  ];
+
   // Which category each known item belongs to. Also used for saved items that
   // don't have a category yet, matched by name. Anything else is "Other".
   root.STARTER_CATEGORIES = {
@@ -102,6 +108,7 @@
       'Vaseline body lotion', 'Beard oil', 'Soulmate hair cream', 'Deodorant', 'Perfume',
       'Vaseline petroleum jelly', 'Vaseline lip balm', 'Baby wipes', 'Bathing soap', 'Shower gel',
       'Face wash', 'Toothpaste', 'Toothbrushes', 'Hand wash',
+      'Activated charcoal',
     ],
   };
 })(globalThis);

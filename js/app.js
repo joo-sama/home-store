@@ -602,6 +602,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
   load();
+  if (I.addLaterItems(state, globalThis.LATER_ITEMS)) save();
   readView();
   render();
 })();
